@@ -1,0 +1,51 @@
+name: Push Image to Docker Hub
+
+on:
+  workflow_dispatch: # 允许手动触发
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download All Parts
+        run: |
+          # 替换为你的用户名、仓库名和 Release 标签
+          REPO="yuqisun/cgra-flow-dockerhub"
+          TAG="v1.0" 
+          
+          # 获取所有附件的下载链接并下载
+          # 这里使用 gh cli 或者 curl 循环下载，最简单的方法是直接列出文件名下载
+          # 假设你的文件名为 cgra-flow.zip.001, .002 等
+          # 你需要知道大概有多少个包，或者使用 GitHub API 获取。
+          # 为了简单起见，如果你知道有 3 个包，可以这样写：
+          
+          wget https://github.com/yuqisun/cgra-flow-dockerhub/releases/download/v1.0/cgra-flow.part1
+          wget https://github.com/yuqisun/cgra-flow-dockerhub/releases/download/v1.0/cgra-flow.part2
+          wget https://github.com/yuqisun/cgra-flow-dockerhub/releases/download/v1.0/cgra-flow.part3
+          wget https://github.com/yuqisun/cgra-flow-dockerhub/releases/download/v1.0/cgra-flow.part4
+          wget https://github.com/yuqisun/cgra-flow-dockerhub/releases/download/v1.0/cgra-flow.part5
+          # 如果有更多，继续添加 wget 行...
+          
+      - name: Merge Parts
+        run: |
+          # 合并分卷文件 (cat 命令会按顺序合并)
+          cat cgra-flow.part* > cgra-flow-full.zip
+      
+      - name: Unzip Image
+        run: |
+          unzip cgra-flow-full.zip
+          # 此时会释放出 cgra-flow.tar
+      
+      - name: Load Docker Image
+        run: docker load -i cgra-flow.tar
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tag and Push
+        run: |
+          docker tag cgra-flow:latest cgra/cgra-flow:ui
+          docker push cgra/cgra-flow:ui
